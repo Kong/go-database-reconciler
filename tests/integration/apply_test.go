@@ -735,3 +735,61 @@ func Test_Apply_Plugin_Expressions(t *testing.T) {
 		})
 	}
 }
+
+func Test_Apply_Features_317x(t *testing.T) {
+	runWhen(t, "enterprise", ">=3.17.0")
+	setup(t)
+	client, err := getTestClient()
+	require.NoError(t, err)
+
+	initial := "testdata/sync/052-3.17-features/initial.yaml"
+	updated := "testdata/sync/052-3.17-features/updated.yaml"
+
+	// create
+	require.NoError(t, apply(initial))
+	assertFeature317State(t, client, kong.String("2"), "team", "hmac-sha256", 0)
+	// idempotent
+	require.NoError(t, apply(initial))
+	out, err := diff(initial)
+	require.NoError(t, err)
+	assert.Equal(t, expectedOutputNoChange, out)
+
+	// update: http_version removed
+	require.NoError(t, apply(updated))
+	assertFeature317State(t, client, nil, "tier", "hmac-sha512", 5)
+	// idempotent
+	require.NoError(t, apply(updated))
+	out, err = diff(updated)
+	require.NoError(t, err)
+	assert.Equal(t, expectedOutputNoChange, out)
+}
+
+// assertFeature317State asserts the service http_version and the identifying
+// config values of the 3.17 plugins in Kong. A zero maxFailures skips that check.
+func assertFeature317State(t *testing.T, client *kong.Client, wantHTTPVersion *string, dimName, algorithm string, maxFailures float64) {
+	t.Helper()
+	ctx := t.Context()
+
+	svc, err := client.Services.Get(ctx, kong.String("svc-http-version"))
+	require.NoError(t, err)
+	assert.Equal(t, wantHTTPVersion, svc.HTTPVersion)
+
+	plugins, err := client.Plugins.ListAll(ctx)
+	require.NoError(t, err)
+	byName := pluginsByName(plugins)
+	require.Len(t, byName, 3)
+
+	dims, ok := byName["analytics-dimensions"].Config["dimensions"].([]any)
+	require.True(t, ok)
+	require.Len(t, dims, 1)
+	assert.Equal(t, dimName, dims[0].(map[string]any)["name"])
+
+	assert.Equal(t, algorithm, byName["hmac-signature-validator"].Config["algorithm"])
+
+	policy, ok := byName["kong-circuit-breaker"].Config["policy_circuit"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, true, policy["enabled"])
+	if maxFailures != 0 {
+		assert.Equal(t, maxFailures, policy["max_failures"])
+	}
+}
