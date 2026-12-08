@@ -24,6 +24,7 @@ jobs:
         - 'kong/kong-gateway:3.11'
         - 'kong/kong-gateway:3.12'
         - 'kong/kong-gateway:3.13'
+        - 'kong/kong-gateway:3.14'
         - 'kong/kong-gateway-dev:latest'
     env:
       KONG_ANONYMOUS_REPORTS: "off"

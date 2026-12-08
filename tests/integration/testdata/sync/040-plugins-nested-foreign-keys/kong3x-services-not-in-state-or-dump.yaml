@@ -10,6 +10,9 @@ services:
 
 routes:
 - name: example-route-1
+  protocols:
+  - http
+  - https
   paths:
   - ~/r1
   service:

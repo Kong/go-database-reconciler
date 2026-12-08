@@ -3744,6 +3744,8 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 		expectedDiff     string
 		// expectedDiff313x overrides expectedDiff on Kong >= 3.13 when set.
 		expectedDiff313x string
+		// expectedDiff314x overrides expectedDiff313x on Kong >= 3.14 when set.
+		expectedDiff314x string
 	}{
 		{
 			name:             "initial setup sent twice - no diff expected",
@@ -3772,6 +3774,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-new-fields-openid.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect312x,
 			expectedDiff313x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect313x,
+			expectedDiff314x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect314x,
 		},
 		{
 			name:             "initial vs updating by sending only old fields with new values - plugin rate-limiting-advanced",
@@ -3779,6 +3782,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-new-fields-rla.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedNewFieldsRLA312x,
 			expectedDiff313x: expectedOutputPluginUpdateChangedNewFieldsRLA313x,
+			expectedDiff314x: expectedOutputPluginUpdateChangedNewFieldsRLA314x,
 		},
 		{
 			name:             "initial vs updating by sending only new fields with new values - plugin openid-connect",
@@ -3786,6 +3790,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-old-fields-openid.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect312x,
 			expectedDiff313x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect313x,
+			expectedDiff314x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect314x,
 		},
 		{
 			name:             "initial vs updating by sending only new fields with new values - plugin rate-limiting-advanced",
@@ -3793,6 +3798,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-old-fields-rla.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedOldFieldsRLA312x,
 			expectedDiff313x: expectedOutputPluginUpdateChangedOldFieldsRLA313x,
+			expectedDiff314x: expectedOutputPluginUpdateChangedOldFieldsRLA314x,
 		},
 	}
 	for _, tc := range tests {
@@ -3803,6 +3809,9 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			expected := tc.expectedDiff
 			if tc.expectedDiff313x != "" && kongVersion.GTE(semver.MustParse("3.13.0")) {
 				expected = tc.expectedDiff313x
+			}
+			if tc.expectedDiff314x != "" && kongVersion.GTE(semver.MustParse("3.14.0")) {
+				expected = tc.expectedDiff314x
 			}
 
 			out, err := diff(tc.stateFile)
