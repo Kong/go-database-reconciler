@@ -23,10 +23,6 @@ jobs:
         - 'kong/kong-gateway:3.10'
         - 'kong/kong-gateway:3.11'
         - 'kong/kong-gateway:3.12'
-        - 'kong/kong-gateway:3.13'
-        - 'kong/kong-gateway:3.14'
-        - 'kong/kong-gateway:3.15'
-        - 'kong/kong-gateway:3.16'
         - 'kong/kong-gateway-dev:3.17.0.0-rc.1'
         - 'kong/kong-gateway-dev:latest'
     env:
