@@ -3746,6 +3746,8 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 		expectedDiff313x string
 		// expectedDiff314x overrides expectedDiff313x on Kong >= 3.14 when set.
 		expectedDiff314x string
+		// expectedDiff315x overrides expectedDiff314x on Kong >= 3.15 when set.
+		expectedDiff315x string
 	}{
 		{
 			name:             "initial setup sent twice - no diff expected",
@@ -3775,6 +3777,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			expectedDiff:     expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect312x,
 			expectedDiff313x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect313x,
 			expectedDiff314x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect314x,
+			expectedDiff315x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect315x,
 		},
 		{
 			name:             "initial vs updating by sending only old fields with new values - plugin rate-limiting-advanced",
@@ -3783,6 +3786,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			expectedDiff:     expectedOutputPluginUpdateChangedNewFieldsRLA312x,
 			expectedDiff313x: expectedOutputPluginUpdateChangedNewFieldsRLA313x,
 			expectedDiff314x: expectedOutputPluginUpdateChangedNewFieldsRLA314x,
+			expectedDiff315x: expectedOutputPluginUpdateChangedNewFieldsRLA315x,
 		},
 		{
 			name:             "initial vs updating by sending only new fields with new values - plugin openid-connect",
@@ -3791,6 +3795,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			expectedDiff:     expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect312x,
 			expectedDiff313x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect313x,
 			expectedDiff314x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect314x,
+			expectedDiff315x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect315x,
 		},
 		{
 			name:             "initial vs updating by sending only new fields with new values - plugin rate-limiting-advanced",
@@ -3799,6 +3804,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			expectedDiff:     expectedOutputPluginUpdateChangedOldFieldsRLA312x,
 			expectedDiff313x: expectedOutputPluginUpdateChangedOldFieldsRLA313x,
 			expectedDiff314x: expectedOutputPluginUpdateChangedOldFieldsRLA314x,
+			expectedDiff315x: expectedOutputPluginUpdateChangedOldFieldsRLA315x,
 		},
 	}
 	for _, tc := range tests {
@@ -3812,6 +3818,9 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			}
 			if tc.expectedDiff314x != "" && kongVersion.GTE(semver.MustParse("3.14.0")) {
 				expected = tc.expectedDiff314x
+			}
+			if tc.expectedDiff315x != "" && kongVersion.GTE(semver.MustParse("3.15.0")) {
+				expected = tc.expectedDiff315x
 			}
 
 			out, err := diff(tc.stateFile)

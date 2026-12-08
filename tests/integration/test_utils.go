@@ -325,6 +325,7 @@ func applyKongVersionPluginDefaults(kongVersion semver.Version, expected *utils.
 	}{
 		{"3.13.0", applyKong313Defaults},
 		{"3.14.0", applyKong314Defaults},
+		{"3.15.0", applyKong315Defaults},
 	}
 	for _, step := range steps {
 		if kongVersion.GTE(semver.MustParse(step.since)) {
@@ -434,6 +435,50 @@ func applyKong314Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 					"context_window_factor", "databricks", "service_tier_factor",
 				} {
 					setIfAbsent(options, key, nil)
+				}
+			}
+		}
+	}
+}
+
+// applyKong315Defaults: principals for key-auth, basic-auth and openid-connect,
+// new openid-connect fields, rate-limiting-advanced counter_key, and the AI
+// plugin cost/tier options added in 3.14 being dropped again.
+func applyKong315Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
+	for _, plugin := range expected.Plugins {
+		if plugin == nil || plugin.Config == nil {
+			continue
+		}
+
+		switch lo.FromPtr(plugin.Name) {
+		case "key-auth", "basic-auth":
+			setIfAbsent(plugin.Config, "principals", map[string]any{
+				"directory":     "default",
+				"enabled":       false,
+				"error_on_miss": true,
+			})
+		case "openid-connect":
+			setIfAbsent(plugin.Config, "principals", map[string]any{
+				"directory":             "default",
+				"enabled":               false,
+				"error_on_miss":         true,
+				"match_consumer":        true,
+				"match_consumer_groups": true,
+				"principal_by":          nil,
+				"principal_claim":       nil,
+			})
+			setIfAbsent(plugin.Config, "bearer_token_header_name", nil)
+			setIfAbsent(plugin.Config, "cluster_cache_items", []any{"introspection"})
+			setIfAbsent(plugin.Config, "proof_of_possession_mtls_from_header", nil)
+		case "rate-limiting-advanced":
+			setIfAbsent(plugin.Config, "counter_key", nil)
+		case "ai-proxy":
+			if options := nestedMap(plugin.Config, "model", "options"); options != nil {
+				for _, key := range []string{
+					"cache_read_cost", "cache_write_cost", "cache_write_cost_list",
+					"context_window_factor", "service_tier_factor",
+				} {
+					delete(options, key)
 				}
 			}
 		}

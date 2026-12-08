@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/blang/semver/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"sigs.k8s.io/yaml"
@@ -226,7 +227,14 @@ func Test_Dump_SkipConsumers(t *testing.T) {
 			stateFile:     "testdata/dump/002-skip-consumers/kong34.yaml",
 			expectedFile:  "testdata/dump/002-skip-consumers/expected-no-skip-314.yaml",
 			skipConsumers: false,
-			runWhen:       func(t *testing.T) { runWhen(t, "enterprise", ">=3.14.0") },
+			runWhen:       func(t *testing.T) { runWhen(t, "enterprise", ">=3.14.0 <3.15.0") },
+		},
+		{
+			name:          "3.15.0 dump with no skip-consumers",
+			stateFile:     "testdata/dump/002-skip-consumers/kong34.yaml",
+			expectedFile:  "testdata/dump/002-skip-consumers/expected-no-skip-315.yaml",
+			skipConsumers: false,
+			runWhen:       func(t *testing.T) { runWhen(t, "enterprise", ">=3.15.0") },
 		},
 	}
 	for _, tc := range tests {
@@ -560,6 +568,10 @@ func Test_Dump_Plugin_Conditional(t *testing.T) {
 	require.NoError(t, err)
 
 	expectedFile := "testdata/dump/008-plugin-conditional/expected.yaml"
+	// Kong 3.15 adds principals to the key-auth config.
+	if getKongVersion(ctx, t, client).GTE(semver.MustParse("3.15.0")) {
+		expectedFile = "testdata/dump/008-plugin-conditional/expected-315.yaml"
+	}
 	expected, err := readFile(expectedFile)
 	require.NoError(t, err)
 	assert.Equal(t, expected, output)
