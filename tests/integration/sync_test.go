@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blang/semver/v4"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/samber/lo"
@@ -9695,6 +9696,10 @@ func Test_Sync_Partials_Plugins(t *testing.T) {
 		"ssl_verify":               bool(false),
 		"username":                 nil,
 	}
+	// Kong 3.13 adds cloud_authentication to the redis partial.
+	if getKongVersion(ctx, t, client).GTE(semver.MustParse("3.13.0")) {
+		partialConfig["cloud_authentication"] = nil
+	}
 
 	t.Run("create a partial and link to a plugin via name", func(t *testing.T) {
 		mustResetKongState(ctx, t, client, dumpConfig)
@@ -11460,6 +11465,18 @@ func Test_Sync_PluginConfigNestedMerge(t *testing.T) {
 				},
 			},
 		},
+	}
+
+	// Kong 3.13 raises the default max_request_body_size of the AI plugins and
+	// adds the dashscope provider options.
+	if getKongVersion(t.Context(), t, client).GTE(semver.MustParse("3.13.0")) {
+		for _, tc := range tests {
+			for _, plugin := range tc.expectedState.Plugins {
+				plugin.Config["max_request_body_size"] = float64(1048576)
+				model := plugin.Config["model"].(map[string]any)
+				model["options"].(map[string]any)["dashscope"] = nil
+			}
+		}
 	}
 
 	ignoreFields := []cmp.Option{

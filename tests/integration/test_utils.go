@@ -25,6 +25,7 @@ import (
 	"github.com/kong/go-database-reconciler/pkg/state"
 	"github.com/kong/go-database-reconciler/pkg/utils"
 	"github.com/kong/go-kong/kong"
+	"github.com/samber/lo"
 	"github.com/stretchr/testify/require"
 )
 
@@ -282,8 +283,89 @@ func testKongState(t *testing.T, client *kong.Client, isKonnect bool,
 	}
 	opt = append(opt, ignoreFields...)
 
+	if !isKonnect {
+		applyKongVersionPluginDefaults(getKongVersion(ctx, t, client), &expectedState)
+	}
+
 	if diff := cmp.Diff(kongState, &expectedState, opt...); diff != "" {
 		t.Error(diff)
+	}
+}
+
+// applyKongVersionPluginDefaults adds, to the plugin configs of the expected
+// state, the default fields that newer Kong versions return but older ones do
+// not. It lets one expected state serve every supported Kong version.
+// Fields are only added when absent, so tests that already spell them out win.
+func applyKongVersionPluginDefaults(kongVersion semver.Version, expected *utils.KongRawState) {
+	if kongVersion.LT(semver.MustParse("3.13.0")) {
+		return
+	}
+
+	// The redis-ee partial config is itself a redis config.
+	for _, partial := range expected.Partials {
+		if partial != nil {
+			addRedisCloudAuthentication(partial.Config)
+		}
+	}
+
+	for _, plugin := range expected.Plugins {
+		if plugin == nil || plugin.Config == nil {
+			continue
+		}
+		// Kong 3.13 adds redis.cloud_authentication to every EE redis config.
+		addRedisCloudAuthentication(plugin.Config)
+
+		switch lo.FromPtr(plugin.Name) {
+		case "basic-auth":
+			// Kong 3.13 adds brute force protection to basic-auth.
+			if _, ok := plugin.Config["brute_force_protection"]; !ok {
+				plugin.Config["brute_force_protection"] = map[string]any{
+					"strategy": "off",
+					"redis": map[string]any{
+						"cloud_authentication": nil,
+						"database":             float64(0),
+						"host":                 nil,
+						"password":             nil,
+						"port":                 float64(6379),
+						"server_name":          nil,
+						"ssl":                  false,
+						"ssl_verify":           false,
+						"timeout":              float64(2000),
+						"username":             nil,
+					},
+				}
+			}
+		case "openid-connect":
+			// Kong 3.13 adds TLS settings for the memcached session storage.
+			for _, key := range []string{"session_memcached_ssl", "session_memcached_ssl_verify"} {
+				if _, ok := plugin.Config[key]; !ok {
+					plugin.Config[key] = false
+				}
+			}
+		}
+	}
+}
+
+// addRedisCloudAuthentication walks a plugin config and adds a nil
+// cloud_authentication to every EE redis config (recognised by its
+// cluster_nodes and sentinel_master fields) that does not have one.
+func addRedisCloudAuthentication(node any) {
+	switch v := node.(type) {
+	case kong.Configuration:
+		addRedisCloudAuthentication(map[string]any(v))
+	case map[string]any:
+		_, hasNodes := v["cluster_nodes"]
+		_, hasSentinel := v["sentinel_master"]
+		if _, ok := v["cloud_authentication"]; hasNodes && hasSentinel && !ok {
+			v["cloud_authentication"] = nil
+		}
+		for _, child := range v {
+			addRedisCloudAuthentication(child)
+		}
+	case []any:
+		for _, child := range v {
+			addRedisCloudAuthentication(child)
+		}
 	}
 }
 
