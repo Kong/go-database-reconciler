@@ -326,6 +326,7 @@ func applyKongVersionPluginDefaults(kongVersion semver.Version, expected *utils.
 		{"3.13.0", applyKong313Defaults},
 		{"3.14.0", applyKong314Defaults},
 		{"3.15.0", applyKong315Defaults},
+		{"3.16.0", applyKong316Defaults},
 	}
 	for _, step := range steps {
 		if kongVersion.GTE(semver.MustParse(step.since)) {
@@ -479,6 +480,33 @@ func applyKong315Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 					"context_window_factor", "service_tier_factor",
 				} {
 					delete(options, key)
+				}
+			}
+		}
+	}
+}
+
+// applyKong316Defaults: custom_key for rate-limiting and
+// rate-limiting-advanced, openid-connect protected_resource_metadata, and the
+// AI plugin cost/tier options coming back.
+func applyKong316Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
+	for _, plugin := range expected.Plugins {
+		if plugin == nil || plugin.Config == nil {
+			continue
+		}
+
+		switch lo.FromPtr(plugin.Name) {
+		case "rate-limiting", "rate-limiting-advanced":
+			setIfAbsent(plugin.Config, "custom_key", nil)
+		case "openid-connect":
+			setIfAbsent(plugin.Config, "protected_resource_metadata", nil)
+		case "ai-proxy":
+			if options := nestedMap(plugin.Config, "model", "options"); options != nil {
+				for _, key := range []string{
+					"cache_read_cost", "cache_write_cost", "cache_write_cost_list",
+					"context_window_factor", "service_tier_factor",
+				} {
+					setIfAbsent(options, key, nil)
 				}
 			}
 		}

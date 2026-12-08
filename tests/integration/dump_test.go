@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/blang/semver/v4"
@@ -234,7 +235,14 @@ func Test_Dump_SkipConsumers(t *testing.T) {
 			stateFile:     "testdata/dump/002-skip-consumers/kong34.yaml",
 			expectedFile:  "testdata/dump/002-skip-consumers/expected-no-skip-315.yaml",
 			skipConsumers: false,
-			runWhen:       func(t *testing.T) { runWhen(t, "enterprise", ">=3.15.0") },
+			runWhen:       func(t *testing.T) { runWhen(t, "enterprise", ">=3.15.0 <3.16.0") },
+		},
+		{
+			name:          "3.16.0 dump with no skip-consumers",
+			stateFile:     "testdata/dump/002-skip-consumers/kong34.yaml",
+			expectedFile:  "testdata/dump/002-skip-consumers/expected-no-skip-316.yaml",
+			skipConsumers: false,
+			runWhen:       func(t *testing.T) { runWhen(t, "enterprise", ">=3.16.0") },
 		},
 	}
 	for _, tc := range tests {
@@ -501,6 +509,10 @@ func Test_Dump_PluginWithPartials_Select_Tags(t *testing.T) {
 		},
 	}
 
+	client, err := getTestClient()
+	require.NoError(t, err)
+	kongVersion := getKongVersion(t.Context(), t, client)
+
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			require.NoError(t, sync(tc.stateFile))
@@ -509,7 +521,12 @@ func Test_Dump_PluginWithPartials_Select_Tags(t *testing.T) {
 			stdout, stderr, err := dumpWithStdErrCheck(flags...)
 			require.NoError(t, err)
 
-			expected, err := readFile(tc.expectedFile)
+			// Kong 3.16 adds custom_key to the rate-limiting plugin.
+			expectedFile := tc.expectedFile
+			if kongVersion.GTE(semver.MustParse("3.16.0")) {
+				expectedFile = strings.TrimSuffix(expectedFile, ".yaml") + "-316.yaml"
+			}
+			expected, err := readFile(expectedFile)
 			require.NoError(t, err)
 			assert.Equal(t, expected, stdout)
 			assert.Equal(t, tc.expectedWarning, stderr)

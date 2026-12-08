@@ -3348,7 +3348,11 @@ func Test_Diff_Workspace_NewerThan3x(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			runWhen(t, "kong", ">=3.0.0")
-			setup(t)
+			// No state is created in the non-existent workspace, so there is
+			// nothing to reset. A reset would also reuse the workspace left
+			// configured by the diff and, on Kong >= 3.16, fail fetching plugin
+			// schemas from it.
+			t.Setenv("DECK_ANALYTICS", "off")
 
 			_, err := diff(tc.stateFile)
 			require.NoError(t, err)
@@ -3748,6 +3752,8 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 		expectedDiff314x string
 		// expectedDiff315x overrides expectedDiff314x on Kong >= 3.15 when set.
 		expectedDiff315x string
+		// expectedDiff316x overrides expectedDiff315x on Kong >= 3.16 when set.
+		expectedDiff316x string
 	}{
 		{
 			name:             "initial setup sent twice - no diff expected",
@@ -3778,6 +3784,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			expectedDiff313x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect313x,
 			expectedDiff314x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect314x,
 			expectedDiff315x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect315x,
+			expectedDiff316x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect316x,
 		},
 		{
 			name:             "initial vs updating by sending only old fields with new values - plugin rate-limiting-advanced",
@@ -3787,6 +3794,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			expectedDiff313x: expectedOutputPluginUpdateChangedNewFieldsRLA313x,
 			expectedDiff314x: expectedOutputPluginUpdateChangedNewFieldsRLA314x,
 			expectedDiff315x: expectedOutputPluginUpdateChangedNewFieldsRLA315x,
+			expectedDiff316x: expectedOutputPluginUpdateChangedNewFieldsRLA316x,
 		},
 		{
 			name:             "initial vs updating by sending only new fields with new values - plugin openid-connect",
@@ -3796,6 +3804,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			expectedDiff313x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect313x,
 			expectedDiff314x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect314x,
 			expectedDiff315x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect315x,
+			expectedDiff316x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect316x,
 		},
 		{
 			name:             "initial vs updating by sending only new fields with new values - plugin rate-limiting-advanced",
@@ -3805,6 +3814,7 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			expectedDiff313x: expectedOutputPluginUpdateChangedOldFieldsRLA313x,
 			expectedDiff314x: expectedOutputPluginUpdateChangedOldFieldsRLA314x,
 			expectedDiff315x: expectedOutputPluginUpdateChangedOldFieldsRLA315x,
+			expectedDiff316x: expectedOutputPluginUpdateChangedOldFieldsRLA316x,
 		},
 	}
 	for _, tc := range tests {
@@ -3821,6 +3831,9 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			}
 			if tc.expectedDiff315x != "" && kongVersion.GTE(semver.MustParse("3.15.0")) {
 				expected = tc.expectedDiff315x
+			}
+			if tc.expectedDiff316x != "" && kongVersion.GTE(semver.MustParse("3.16.0")) {
+				expected = tc.expectedDiff316x
 			}
 
 			out, err := diff(tc.stateFile)
