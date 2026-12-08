@@ -654,6 +654,7 @@ func Test_Apply_AIModels(t *testing.T) {
 
 func Test_Apply_Plugin_Expressions(t *testing.T) {
 	runWhen(t, "enterprise", ">=3.16.0")
+	setup(t)
 	client, err := getTestClient()
 	require.NoError(t, err)
 
