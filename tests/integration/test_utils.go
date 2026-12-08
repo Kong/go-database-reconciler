@@ -419,7 +419,7 @@ func applyKong314Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 				delete(plugin.Config, "consumer_claim")
 				setIfAbsent(plugin.Config, "consumer_claims", nil)
 			}
-			for _, key := range []string{"downstream_headers", "jwks_endpoint", "token_exchange", "upstream_headers"} {
+			for _, key := range []string{"bearer_token_header_name", "downstream_headers", "jwks_endpoint", "token_exchange", "upstream_headers"} {
 				setIfAbsent(plugin.Config, key, nil)
 			}
 		case "ai-proxy":
@@ -443,8 +443,7 @@ func applyKong314Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 }
 
 // applyKong315Defaults: principals for key-auth, basic-auth and openid-connect,
-// new openid-connect fields, rate-limiting-advanced counter_key, and the AI
-// plugin cost/tier options added in 3.14 being dropped again.
+// new openid-connect fields and rate-limiting-advanced counter_key.
 func applyKong315Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 	for _, plugin := range expected.Plugins {
 		if plugin == nil || plugin.Config == nil {
@@ -459,36 +458,20 @@ func applyKong315Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 				"error_on_miss": true,
 			})
 		case "openid-connect":
-			setIfAbsent(plugin.Config, "principals", map[string]any{
-				"directory":             "default",
-				"enabled":               false,
-				"error_on_miss":         true,
-				"match_consumer":        true,
-				"match_consumer_groups": true,
-				"principal_by":          nil,
-				"principal_claim":       nil,
-			})
+			// The 3.15 builds return a null principals here; 3.16 an object.
+			setIfAbsent(plugin.Config, "principals", nil)
 			setIfAbsent(plugin.Config, "bearer_token_header_name", nil)
 			setIfAbsent(plugin.Config, "cluster_cache_items", []any{"introspection"})
 			setIfAbsent(plugin.Config, "proof_of_possession_mtls_from_header", nil)
 		case "rate-limiting-advanced":
 			setIfAbsent(plugin.Config, "counter_key", nil)
-		case "ai-proxy":
-			if options := nestedMap(plugin.Config, "model", "options"); options != nil {
-				for _, key := range []string{
-					"cache_read_cost", "cache_write_cost", "cache_write_cost_list",
-					"context_window_factor", "service_tier_factor",
-				} {
-					delete(options, key)
-				}
-			}
 		}
 	}
 }
 
 // applyKong316Defaults: custom_key for rate-limiting and
-// rate-limiting-advanced, openid-connect protected_resource_metadata, and the
-// AI plugin cost/tier options coming back.
+// rate-limiting-advanced, openid-connect protected_resource_metadata and the
+// openid-connect principals object.
 func applyKong316Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 	for _, plugin := range expected.Plugins {
 		if plugin == nil || plugin.Config == nil {
@@ -500,15 +483,15 @@ func applyKong316Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 			setIfAbsent(plugin.Config, "custom_key", nil)
 		case "openid-connect":
 			setIfAbsent(plugin.Config, "protected_resource_metadata", nil)
-		case "ai-proxy":
-			if options := nestedMap(plugin.Config, "model", "options"); options != nil {
-				for _, key := range []string{
-					"cache_read_cost", "cache_write_cost", "cache_write_cost_list",
-					"context_window_factor", "service_tier_factor",
-				} {
-					setIfAbsent(options, key, nil)
-				}
-			}
+			replaceIfEqual(plugin.Config, "principals", nil, map[string]any{
+				"directory":             "default",
+				"enabled":               false,
+				"error_on_miss":         true,
+				"match_consumer":        true,
+				"match_consumer_groups": true,
+				"principal_by":          nil,
+				"principal_claim":       nil,
+			})
 		}
 	}
 }

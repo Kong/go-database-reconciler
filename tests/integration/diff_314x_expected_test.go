@@ -37,6 +37,7 @@ const (
      "authorization_query_args_values": null,
      "authorization_rolling_timeout": 600,
      "bearer_token_cookie_name": null,
+     "bearer_token_header_name": null,
      "bearer_token_param_type": [
        "header",
        "query",
@@ -507,6 +508,7 @@ Summary:
      "authorization_query_args_values": null,
      "authorization_rolling_timeout": 600,
      "bearer_token_cookie_name": null,
+     "bearer_token_header_name": null,
      "bearer_token_param_type": [
        "header",
        "query",

@@ -202,15 +202,7 @@ const (
        "body"
      ],
      "preserve_query_args": false,
-     "principals": {
-       "directory": "default",
-       "enabled": false,
-       "error_on_miss": true,
-       "match_consumer": true,
-       "match_consumer_groups": true,
-       "principal_by": null,
-       "principal_claim": null
-     },
+     "principals": null,
      "proof_of_possession_auth_methods_validation": true,
      "proof_of_possession_dpop": "off",
      "proof_of_possession_mtls": "off",
@@ -687,15 +679,7 @@ Summary:
        "body"
      ],
      "preserve_query_args": false,
-     "principals": {
-       "directory": "default",
-       "enabled": false,
-       "error_on_miss": true,
-       "match_consumer": true,
-       "match_consumer_groups": true,
-       "principal_by": null,
-       "principal_claim": null
-     },
+     "principals": null,
      "proof_of_possession_auth_methods_validation": true,
      "proof_of_possession_dpop": "off",
      "proof_of_possession_mtls": "off",
