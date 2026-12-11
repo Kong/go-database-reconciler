@@ -76,6 +76,10 @@ linters:
           - unparam
           - unused
         path: test_.*
+      # Exclude goconst for repeated map keys in expected-state test fixtures
+      - linters:
+          - goconst
+        path: test_.*
       - linters:
           - staticcheck
         text: SA1019.*

@@ -419,7 +419,10 @@ func applyKong314Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 				delete(plugin.Config, "consumer_claim")
 				setIfAbsent(plugin.Config, "consumer_claims", nil)
 			}
-			for _, key := range []string{"bearer_token_header_name", "downstream_headers", "jwks_endpoint", "token_exchange", "upstream_headers"} {
+			for _, key := range []string{
+				"bearer_token_header_name", "downstream_headers", "jwks_endpoint",
+				"token_exchange", "upstream_headers",
+			} {
 				setIfAbsent(plugin.Config, key, nil)
 			}
 		case "ai-proxy":
@@ -444,7 +447,7 @@ func applyKong314Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 
 // applyKong315Defaults: principals for key-auth, basic-auth and openid-connect,
 // new openid-connect fields and rate-limiting-advanced counter_key.
-func applyKong315Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
+func applyKong315Defaults(expected *utils.KongRawState, _ bool) {
 	for _, plugin := range expected.Plugins {
 		if plugin == nil || plugin.Config == nil {
 			continue
@@ -472,7 +475,7 @@ func applyKong315Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
 // applyKong316Defaults: custom_key for rate-limiting and
 // rate-limiting-advanced, openid-connect protected_resource_metadata and the
 // openid-connect principals object.
-func applyKong316Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
+func applyKong316Defaults(expected *utils.KongRawState, _ bool) {
 	for _, plugin := range expected.Plugins {
 		if plugin == nil || plugin.Config == nil {
 			continue
