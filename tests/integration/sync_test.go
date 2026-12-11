@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blang/semver/v4"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/samber/lo"
@@ -7508,7 +7509,7 @@ func Test_Sync_PluginScopedToConsumerGroupAndRoute312x(t *testing.T) {
 		},
 	}
 	require.NoError(t, sync("testdata/sync/029-plugin-scoped-to-cg-route/kong.yaml"))
-	testKongState(t, client, false, expectedState, nil)
+	testKongStateExplicitValues(t, client, false, expectedState, nil)
 
 	// create a temporary file to dump the state.
 	cwd, err := os.Getwd()
@@ -7523,7 +7524,7 @@ func Test_Sync_PluginScopedToConsumerGroupAndRoute312x(t *testing.T) {
 	// verify that the dumped state can be sync'd back and that
 	// the end result is the same.
 	require.NoError(t, sync(file.Name()))
-	testKongState(t, client, false, expectedState, nil)
+	testKongStateExplicitValues(t, client, false, expectedState, nil)
 }
 
 // test scope:
@@ -9695,6 +9696,14 @@ func Test_Sync_Partials_Plugins(t *testing.T) {
 		"ssl_verify":               bool(false),
 		"username":                 nil,
 	}
+	// Kong 3.13 adds cloud_authentication to the redis partial.
+	if getKongVersion(ctx, t, client).GTE(semver.MustParse("3.13.0")) {
+		partialConfig["cloud_authentication"] = nil
+	}
+	// Kong 3.14 verifies TLS for redis by default.
+	if getKongVersion(ctx, t, client).GTE(semver.MustParse("3.14.0")) {
+		partialConfig["ssl_verify"] = true
+	}
 
 	t.Run("create a partial and link to a plugin via name", func(t *testing.T) {
 		mustResetKongState(ctx, t, client, dumpConfig)
@@ -11334,6 +11343,8 @@ func Test_Sync_Plugins_Nested_Foreign_Keys_External_Entities(t *testing.T) {
 				_, err = client.Routes.Create(ctx, &kong.Route{
 					ID: kong.String("8ca63651-4068-4baa-b2b9-08dc99c29666"), Name: kong.String("external-route"),
 					Paths: kong.StringSlice("~/ext"), Service: &kong.Service{ID: svc.ID},
+					// the plugin below is http-only, so the route must allow http
+					Protocols: kong.StringSlice("http", "https"),
 				})
 				require.NoError(t, err)
 			},

@@ -25,6 +25,7 @@ import (
 	"github.com/kong/go-database-reconciler/pkg/state"
 	"github.com/kong/go-database-reconciler/pkg/utils"
 	"github.com/kong/go-kong/kong"
+	"github.com/samber/lo"
 	"github.com/stretchr/testify/require"
 )
 
@@ -229,6 +230,25 @@ func testKongState(t *testing.T, client *kong.Client, isKonnect bool,
 	expectedState utils.KongRawState, ignoreFields []cmp.Option,
 ) {
 	t.Helper()
+	testKongStateWithDefaults(t, client, isKonnect, expectedState, ignoreFields, true)
+}
+
+// testKongStateExplicitValues is testKongState for tests whose fixtures spell
+// out the values of fields whose Kong default changed between versions (e.g.
+// a full dump with route protocols or redis ssl_verify set explicitly). It
+// still adds fields that newer Kong versions return, but never rewrites a value
+// the test already states.
+func testKongStateExplicitValues(t *testing.T, client *kong.Client, isKonnect bool,
+	expectedState utils.KongRawState, ignoreFields []cmp.Option,
+) {
+	t.Helper()
+	testKongStateWithDefaults(t, client, isKonnect, expectedState, ignoreFields, false)
+}
+
+func testKongStateWithDefaults(t *testing.T, client *kong.Client, isKonnect bool,
+	expectedState utils.KongRawState, ignoreFields []cmp.Option, rewriteDefaults bool,
+) {
+	t.Helper()
 
 	// Get entities from Kong
 	ctx := context.Background()
@@ -282,9 +302,277 @@ func testKongState(t *testing.T, client *kong.Client, isKonnect bool,
 	}
 	opt = append(opt, ignoreFields...)
 
+	if !isKonnect {
+		applyKongVersionPluginDefaults(getKongVersion(ctx, t, client), &expectedState, rewriteDefaults)
+	}
+
 	if diff := cmp.Diff(kongState, &expectedState, opt...); diff != "" {
 		t.Error(diff)
 	}
+}
+
+// applyKongVersionPluginDefaults adjusts the expected state for the default
+// values that newer Kong versions return but older ones do not, so that one
+// expected state can serve every supported Kong version. Each step only
+// applies from the Kong version that introduced the change and builds on the
+// previous steps. Added fields never override a value the test already spells
+// out. Changed defaults are only rewritten when rewriteDefaults is set and they
+// still hold the old default.
+func applyKongVersionPluginDefaults(kongVersion semver.Version, expected *utils.KongRawState, rewriteDefaults bool) {
+	steps := []struct {
+		since string
+		apply func(expected *utils.KongRawState, rewriteDefaults bool)
+	}{
+		{"3.13.0", applyKong313Defaults},
+		{"3.14.0", applyKong314Defaults},
+		{"3.15.0", applyKong315Defaults},
+		{"3.16.0", applyKong316Defaults},
+	}
+	for _, step := range steps {
+		if kongVersion.GTE(semver.MustParse(step.since)) {
+			step.apply(expected, rewriteDefaults)
+		}
+	}
+}
+
+// applyKong313Defaults: redis.cloud_authentication, basic-auth brute force
+// protection, openid-connect memcached TLS settings and new AI plugin defaults.
+func applyKong313Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
+	// The redis-ee partial config is itself a redis config.
+	for _, partial := range expected.Partials {
+		if partial != nil {
+			addRedisCloudAuthentication(partial.Config)
+		}
+	}
+
+	for _, plugin := range expected.Plugins {
+		if plugin == nil || plugin.Config == nil {
+			continue
+		}
+		addRedisCloudAuthentication(plugin.Config)
+
+		switch lo.FromPtr(plugin.Name) {
+		case "basic-auth":
+			setIfAbsent(plugin.Config, "brute_force_protection", map[string]any{
+				"strategy": "off",
+				"redis": map[string]any{
+					"cloud_authentication": nil,
+					"database":             float64(0),
+					"host":                 nil,
+					"password":             nil,
+					"port":                 float64(6379),
+					"server_name":          nil,
+					"ssl":                  false,
+					"ssl_verify":           false,
+					"timeout":              float64(2000),
+					"username":             nil,
+				},
+			})
+		case "openid-connect":
+			setIfAbsent(plugin.Config, "session_memcached_ssl", false)
+			setIfAbsent(plugin.Config, "session_memcached_ssl_verify", false)
+		case "ai-proxy":
+			if rewriteDefaults {
+				replaceIfEqual(plugin.Config, "max_request_body_size", float64(8192), float64(1048576))
+			}
+			if options := nestedMap(plugin.Config, "model", "options"); options != nil {
+				setIfAbsent(options, "dashscope", nil)
+			}
+		}
+	}
+}
+
+// applyKong314Defaults: TLS verification on by default for redis and
+// openid-connect, hide_credentials on by default for key-auth and
+// openid-connect, openid-connect field renames and new AI plugin options.
+// Route protocols also default to https only from 3.14, so tests that need http
+// set them explicitly in their fixtures.
+func applyKong314Defaults(expected *utils.KongRawState, rewriteDefaults bool) {
+	for _, partial := range expected.Partials {
+		if rewriteDefaults && partial != nil {
+			enableRedisSSLVerify(partial.Config)
+		}
+	}
+
+	for _, plugin := range expected.Plugins {
+		if plugin == nil || plugin.Config == nil {
+			continue
+		}
+		if rewriteDefaults {
+			enableRedisSSLVerify(plugin.Config)
+		}
+
+		switch lo.FromPtr(plugin.Name) {
+		case "key-auth":
+			if rewriteDefaults {
+				replaceIfEqual(plugin.Config, "hide_credentials", false, true)
+			}
+		case "openid-connect":
+			if rewriteDefaults {
+				replaceIfEqual(plugin.Config, "hide_credentials", false, true)
+				replaceIfEqual(plugin.Config, "ssl_verify", false, true)
+				replaceIfEqual(plugin.Config, "session_redis_ssl_verify", false, true)
+				replaceIfEqual(plugin.Config, "session_memcached_ssl", false, nil)
+				replaceIfEqual(plugin.Config, "session_memcached_ssl_verify", false, true)
+			}
+			if _, ok := plugin.Config["consumer_claim"]; ok {
+				delete(plugin.Config, "consumer_claim")
+				setIfAbsent(plugin.Config, "consumer_claims", nil)
+			}
+			for _, key := range []string{
+				"bearer_token_header_name", "downstream_headers", "jwks_endpoint",
+				"token_exchange", "upstream_headers",
+			} {
+				setIfAbsent(plugin.Config, key, nil)
+			}
+		case "ai-proxy":
+			if auth := nestedMap(plugin.Config, "auth"); auth != nil {
+				setIfAbsent(auth, "gcp_metadata_url", nil)
+				setIfAbsent(auth, "gcp_oauth_token_url", nil)
+			}
+			if model := nestedMap(plugin.Config, "model"); model != nil {
+				setIfAbsent(model, "model_alias", nil)
+			}
+			if options := nestedMap(plugin.Config, "model", "options"); options != nil {
+				for _, key := range []string{
+					"cache_read_cost", "cache_write_cost", "cache_write_cost_list",
+					"context_window_factor", "databricks", "service_tier_factor",
+				} {
+					setIfAbsent(options, key, nil)
+				}
+			}
+		}
+	}
+}
+
+// applyKong315Defaults: principals for key-auth, basic-auth and openid-connect,
+// new openid-connect fields and rate-limiting-advanced counter_key.
+func applyKong315Defaults(expected *utils.KongRawState, _ bool) {
+	for _, plugin := range expected.Plugins {
+		if plugin == nil || plugin.Config == nil {
+			continue
+		}
+
+		switch lo.FromPtr(plugin.Name) {
+		case "key-auth", "basic-auth":
+			setIfAbsent(plugin.Config, "principals", map[string]any{
+				"directory":     "default",
+				"enabled":       false,
+				"error_on_miss": true,
+			})
+		case "openid-connect":
+			// The 3.15 builds return a null principals here; 3.16 an object.
+			setIfAbsent(plugin.Config, "principals", nil)
+			setIfAbsent(plugin.Config, "bearer_token_header_name", nil)
+			setIfAbsent(plugin.Config, "cluster_cache_items", []any{"introspection"})
+			setIfAbsent(plugin.Config, "proof_of_possession_mtls_from_header", nil)
+		case "rate-limiting-advanced":
+			setIfAbsent(plugin.Config, "counter_key", nil)
+		}
+	}
+}
+
+// applyKong316Defaults: custom_key for rate-limiting and
+// rate-limiting-advanced, openid-connect protected_resource_metadata and the
+// openid-connect principals object.
+func applyKong316Defaults(expected *utils.KongRawState, _ bool) {
+	for _, plugin := range expected.Plugins {
+		if plugin == nil || plugin.Config == nil {
+			continue
+		}
+
+		switch lo.FromPtr(plugin.Name) {
+		case "rate-limiting", "rate-limiting-advanced":
+			setIfAbsent(plugin.Config, "custom_key", nil)
+		case "openid-connect":
+			setIfAbsent(plugin.Config, "protected_resource_metadata", nil)
+			replaceIfEqual(plugin.Config, "principals", nil, map[string]any{
+				"directory":             "default",
+				"enabled":               false,
+				"error_on_miss":         true,
+				"match_consumer":        true,
+				"match_consumer_groups": true,
+				"principal_by":          nil,
+				"principal_claim":       nil,
+			})
+		}
+	}
+}
+
+func setIfAbsent(config map[string]any, key string, value any) {
+	if _, ok := config[key]; !ok {
+		config[key] = value
+	}
+}
+
+// replaceIfEqual replaces the value of key with new when it currently holds old.
+func replaceIfEqual(config map[string]any, key string, old, replacement any) {
+	if current, ok := config[key]; ok && current == old {
+		config[key] = replacement
+	}
+}
+
+// nestedMap returns the map found by following keys from config, or nil.
+func nestedMap(config map[string]any, keys ...string) map[string]any {
+	current := config
+	for _, key := range keys {
+		next, ok := current[key].(map[string]any)
+		if !ok {
+			return nil
+		}
+		current = next
+	}
+	return current
+}
+
+// isRedisConfig tells whether a config map has the shape of a redis config.
+func isRedisConfig(config map[string]any) bool {
+	for _, key := range []string{"host", "port", "ssl", "ssl_verify"} {
+		if _, ok := config[key]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// walkConfigMaps calls fn on node and on every map nested in it.
+func walkConfigMaps(node any, fn func(map[string]any)) {
+	switch v := node.(type) {
+	case kong.Configuration:
+		walkConfigMaps(map[string]any(v), fn)
+	case map[string]any:
+		fn(v)
+		for _, child := range v {
+			walkConfigMaps(child, fn)
+		}
+	case []any:
+		for _, child := range v {
+			walkConfigMaps(child, fn)
+		}
+	}
+}
+
+// addRedisCloudAuthentication adds a nil cloud_authentication to every EE redis
+// config (recognised by its cluster_nodes and sentinel_master fields) that does
+// not have one.
+func addRedisCloudAuthentication(config any) {
+	walkConfigMaps(config, func(m map[string]any) {
+		_, hasNodes := m["cluster_nodes"]
+		_, hasSentinel := m["sentinel_master"]
+		if hasNodes && hasSentinel {
+			setIfAbsent(m, "cloud_authentication", nil)
+		}
+	})
+}
+
+// enableRedisSSLVerify flips ssl_verify to true in every redis config that
+// still holds the pre-3.14 default of false.
+func enableRedisSSLVerify(config any) {
+	walkConfigMaps(config, func(m map[string]any) {
+		if isRedisConfig(m) {
+			replaceIfEqual(m, "ssl_verify", false, true)
+		}
+	})
 }
 
 func reset(t *testing.T, opts ...string) {

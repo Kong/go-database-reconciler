@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/blang/semver/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -3347,7 +3348,11 @@ func Test_Diff_Workspace_NewerThan3x(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			runWhen(t, "kong", ">=3.0.0")
-			setup(t)
+			// No state is created in the non-existent workspace, so there is
+			// nothing to reset. A reset would also reuse the workspace left
+			// configured by the diff and, on Kong >= 3.16, fail fetching plugin
+			// schemas from it.
+			t.Setenv("DECK_ANALYTICS", "off")
 
 			_, err := diff(tc.stateFile)
 			require.NoError(t, err)
@@ -3732,11 +3737,23 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 	runWhenEnterpriseOrKonnect(t, ">=3.12.0")
 	setup(t)
 
+	client, err := getTestClient()
+	require.NoError(t, err)
+	kongVersion := getKongVersion(context.Background(), t, client)
+
 	tests := []struct {
 		name             string
 		initialStateFile string
 		stateFile        string
 		expectedDiff     string
+		// expectedDiff313x overrides expectedDiff on Kong >= 3.13 when set.
+		expectedDiff313x string
+		// expectedDiff314x overrides expectedDiff313x on Kong >= 3.14 when set.
+		expectedDiff314x string
+		// expectedDiff315x overrides expectedDiff314x on Kong >= 3.15 when set.
+		expectedDiff315x string
+		// expectedDiff316x overrides expectedDiff315x on Kong >= 3.16 when set.
+		expectedDiff316x string
 	}{
 		{
 			name:             "initial setup sent twice - no diff expected",
@@ -3764,24 +3781,40 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			initialStateFile: "testdata/diff/004-plugin-update/initial-ee-openid.yaml",
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-new-fields-openid.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect312x,
+			expectedDiff313x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect313x,
+			expectedDiff314x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect314x,
+			expectedDiff315x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect315x,
+			expectedDiff316x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect316x,
 		},
 		{
 			name:             "initial vs updating by sending only old fields with new values - plugin rate-limiting-advanced",
 			initialStateFile: "testdata/diff/004-plugin-update/initial-ee-rla.yaml",
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-new-fields-rla.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedNewFieldsRLA312x,
+			expectedDiff313x: expectedOutputPluginUpdateChangedNewFieldsRLA313x,
+			expectedDiff314x: expectedOutputPluginUpdateChangedNewFieldsRLA314x,
+			expectedDiff315x: expectedOutputPluginUpdateChangedNewFieldsRLA315x,
+			expectedDiff316x: expectedOutputPluginUpdateChangedNewFieldsRLA316x,
 		},
 		{
 			name:             "initial vs updating by sending only new fields with new values - plugin openid-connect",
 			initialStateFile: "testdata/diff/004-plugin-update/initial-ee-openid.yaml",
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-old-fields-openid.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect312x,
+			expectedDiff313x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect313x,
+			expectedDiff314x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect314x,
+			expectedDiff315x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect315x,
+			expectedDiff316x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect316x,
 		},
 		{
 			name:             "initial vs updating by sending only new fields with new values - plugin rate-limiting-advanced",
 			initialStateFile: "testdata/diff/004-plugin-update/initial-ee-rla.yaml",
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-old-fields-rla.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedOldFieldsRLA312x,
+			expectedDiff313x: expectedOutputPluginUpdateChangedOldFieldsRLA313x,
+			expectedDiff314x: expectedOutputPluginUpdateChangedOldFieldsRLA314x,
+			expectedDiff315x: expectedOutputPluginUpdateChangedOldFieldsRLA315x,
+			expectedDiff316x: expectedOutputPluginUpdateChangedOldFieldsRLA316x,
 		},
 	}
 	for _, tc := range tests {
@@ -3789,9 +3822,23 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			// initialize state
 			require.NoError(t, sync(tc.initialStateFile))
 
+			expected := tc.expectedDiff
+			if tc.expectedDiff313x != "" && kongVersion.GTE(semver.MustParse("3.13.0")) {
+				expected = tc.expectedDiff313x
+			}
+			if tc.expectedDiff314x != "" && kongVersion.GTE(semver.MustParse("3.14.0")) {
+				expected = tc.expectedDiff314x
+			}
+			if tc.expectedDiff315x != "" && kongVersion.GTE(semver.MustParse("3.15.0")) {
+				expected = tc.expectedDiff315x
+			}
+			if tc.expectedDiff316x != "" && kongVersion.GTE(semver.MustParse("3.16.0")) {
+				expected = tc.expectedDiff316x
+			}
+
 			out, err := diff(tc.stateFile)
 			require.NoError(t, err)
-			assert.Equal(t, tc.expectedDiff, out)
+			assert.Equal(t, expected, out)
 		})
 	}
 }
