@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/blang/semver/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -3732,11 +3733,17 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 	runWhenEnterpriseOrKonnect(t, ">=3.12.0")
 	setup(t)
 
+	client, err := getTestClient()
+	require.NoError(t, err)
+	kongVersion := getKongVersion(context.Background(), t, client)
+
 	tests := []struct {
 		name             string
 		initialStateFile string
 		stateFile        string
 		expectedDiff     string
+		// expectedDiff317x overrides expectedDiff on Kong >= 3.17 when set.
+		expectedDiff317x string
 	}{
 		{
 			name:             "initial setup sent twice - no diff expected",
@@ -3764,24 +3771,28 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			initialStateFile: "testdata/diff/004-plugin-update/initial-ee-openid.yaml",
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-new-fields-openid.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect312x,
+			expectedDiff317x: expectedOutputPluginUpdateChangedNewFieldsOpenIdConnect317x,
 		},
 		{
 			name:             "initial vs updating by sending only old fields with new values - plugin rate-limiting-advanced",
 			initialStateFile: "testdata/diff/004-plugin-update/initial-ee-rla.yaml",
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-new-fields-rla.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedNewFieldsRLA312x,
+			expectedDiff317x: expectedOutputPluginUpdateChangedNewFieldsRLA317x,
 		},
 		{
 			name:             "initial vs updating by sending only new fields with new values - plugin openid-connect",
 			initialStateFile: "testdata/diff/004-plugin-update/initial-ee-openid.yaml",
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-old-fields-openid.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect312x,
+			expectedDiff317x: expectedOutputPluginUpdateChangedOldFieldsOpenIdConnect317x,
 		},
 		{
 			name:             "initial vs updating by sending only new fields with new values - plugin rate-limiting-advanced",
 			initialStateFile: "testdata/diff/004-plugin-update/initial-ee-rla.yaml",
 			stateFile:        "testdata/diff/004-plugin-update/kong-ee-changed-old-fields-rla.yaml",
 			expectedDiff:     expectedOutputPluginUpdateChangedOldFieldsRLA312x,
+			expectedDiff317x: expectedOutputPluginUpdateChangedOldFieldsRLA317x,
 		},
 	}
 	for _, tc := range tests {
@@ -3789,9 +3800,14 @@ func Test_Diff_PluginUpdate_NewerThan312x(t *testing.T) {
 			// initialize state
 			require.NoError(t, sync(tc.initialStateFile))
 
+			expected := tc.expectedDiff
+			if tc.expectedDiff317x != "" && kongVersion.GTE(semver.MustParse("3.17.0")) {
+				expected = tc.expectedDiff317x
+			}
+
 			out, err := diff(tc.stateFile)
 			require.NoError(t, err)
-			assert.Equal(t, tc.expectedDiff, out)
+			assert.Equal(t, expected, out)
 		})
 	}
 }

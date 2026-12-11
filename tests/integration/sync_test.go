@@ -11753,3 +11753,40 @@ func Test_Sync_Plugin_Without_Expressions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, expectedOutputNoChange, out)
 }
+
+func Test_Sync_Features_317x(t *testing.T) {
+	runWhen(t, "enterprise", ">=3.17.0")
+	setup(t)
+	client, err := getTestClient()
+	require.NoError(t, err)
+
+	initial := "testdata/sync/052-3.17-features/initial.yaml"
+	updated := "testdata/sync/052-3.17-features/updated.yaml"
+	empty := "testdata/sync/052-3.17-features/empty.yaml"
+
+	// create
+	require.NoError(t, sync(initial))
+	assertFeature317State(t, client, kong.String("2"), "team", "hmac-sha256", 0)
+	// idempotent
+	require.NoError(t, sync(initial))
+	out, err := diff(initial)
+	require.NoError(t, err)
+	assert.Equal(t, expectedOutputNoChange, out)
+
+	// update: http_version removed
+	require.NoError(t, sync(updated))
+	assertFeature317State(t, client, nil, "tier", "hmac-sha512", 5)
+	// idempotent
+	require.NoError(t, sync(updated))
+	out, err = diff(updated)
+	require.NoError(t, err)
+	assert.Equal(t, expectedOutputNoChange, out)
+
+	// delete
+	require.NoError(t, sync(empty))
+	_, err = client.Services.Get(t.Context(), kong.String("svc-http-version"))
+	require.Error(t, err)
+	plugins, err := client.Plugins.ListAll(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, plugins)
+}
