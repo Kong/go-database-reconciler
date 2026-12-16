@@ -1,6 +1,9 @@
 _format_version: "3.0"
 routes:
   - name: r1
+    protocols:
+    - http
+    - https
     id: 87b6a97e-f3f7-4c47-857a-7464cb9e202b
     https_redirect_status_code: 426
     service: 
@@ -8,6 +11,9 @@ routes:
     paths:
     - /r1
   - name: r2
+    protocols:
+    - http
+    - https
     id: 87b6a97e-f3f7-4c47-857a-7464cb9e202c
     https_redirect_status_code: 301
     service: 
