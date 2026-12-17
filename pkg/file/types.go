@@ -231,6 +231,7 @@ type service struct {
 	ConnectTimeout    *int            `json:"connect_timeout,omitempty" yaml:"connect_timeout,omitempty"`
 	CreatedAt         *int            `json:"created_at,omitempty" yaml:"created_at,omitempty"`
 	Host              *string         `json:"host,omitempty" yaml:"host,omitempty"`
+	HTTPVersion       *string         `json:"http_version,omitempty" yaml:"http_version,omitempty"`
 	ID                *string         `json:"id,omitempty" yaml:"id,omitempty"`
 	Name              *string         `json:"name,omitempty" yaml:"name,omitempty"`
 	Path              *string         `json:"path,omitempty" yaml:"path,omitempty"`
@@ -269,6 +270,7 @@ func copyToService(fService FService) service {
 	s.ConnectTimeout = fService.ConnectTimeout
 	s.CreatedAt = fService.CreatedAt
 	s.Host = fService.Host
+	s.HTTPVersion = fService.HTTPVersion
 	s.ID = fService.ID
 	s.Name = fService.Name
 	s.Path = fService.Path
@@ -353,6 +355,7 @@ func copyFromService(service service, fService *FService) error {
 	if service.TLSSANs != nil && !reflect.DeepEqual(*service.TLSSANs, kong.SANs{}) {
 		fService.TLSSANs = service.TLSSANs
 	}
+	fService.HTTPVersion = service.HTTPVersion
 	fService.ReadTimeout = service.ReadTimeout
 	fService.Retries = service.Retries
 	fService.UpdatedAt = service.UpdatedAt

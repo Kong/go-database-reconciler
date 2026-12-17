@@ -447,69 +447,99 @@ func Test_Apply_Consumer_Group_Plugin(t *testing.T) {
 }
 
 func Test_Apply_Plugin_Conditional(t *testing.T) {
-	runWhen(t, "enterprise", ">=3.14.0")
-	client, err := getTestClient()
-	require.NoError(t, err)
+	protocolsAll := kong.StringSlice("grpc", "grpcs", "http", "https", "ws", "wss")
 
-	ctx := context.Background()
-	kongFile := "testdata/sync/003-create-a-plugin/kong-conditional.yaml"
-
-	mustResetKongState(ctx, t, client, deckDump.Config{})
-	require.NoError(t, sync(kongFile))
-
-	expectedStatePostSync := utils.KongRawState{
-		Plugins: []*kong.Plugin{
-			{
-				ID:   kong.String("efead952-0a1d-43ec-9794-0ac6abdc7f55"),
-				Name: kong.String("key-auth"),
-				Config: kong.Configuration{
-					"anonymous":        nil,
-					"hide_credentials": bool(true),
-					"identity_realms":  []any{map[string]any{"id": nil, "region": nil, "scope": string("cp")}},
-					"key_in_body":      bool(false),
-					"key_in_header":    bool(true),
-					"key_in_query":     bool(true),
-					"key_names":        []any{string("apikey")},
-					"realm":            nil,
-					"run_on_preflight": bool(true),
-				},
-				Enabled:   kong.Bool(true),
-				Protocols: []*string{kong.String("grpc"), kong.String("grpcs"), kong.String("http"), kong.String("https"), kong.String("ws"), kong.String("wss")},
-				Condition: kong.String("route.name != \"health\""),
+	tests := []struct {
+		name           string
+		expectedConfig kong.Configuration
+		runWhenVersion string
+	}{
+		{
+			name: "apply plugin with condition",
+			expectedConfig: kong.Configuration{
+				"anonymous":        nil,
+				"hide_credentials": bool(true),
+				"identity_realms":  []any{map[string]any{"id": nil, "region": nil, "scope": string("cp")}},
+				"key_in_body":      bool(false),
+				"key_in_header":    bool(true),
+				"key_in_query":     bool(true),
+				"key_names":        []any{string("apikey")},
+				"realm":            nil,
+				"run_on_preflight": bool(true),
 			},
+			runWhenVersion: ">=3.14.0 <3.15.0",
+		},
+		{
+			// Kong 3.17 adds principals and principals_cache to the key-auth config.
+			name: "apply plugin with condition",
+			expectedConfig: kong.Configuration{
+				"anonymous":        nil,
+				"hide_credentials": bool(true),
+				"identity_realms":  []any{map[string]any{"id": nil, "region": nil, "scope": string("cp")}},
+				"key_in_body":      bool(false),
+				"key_in_header":    bool(true),
+				"key_in_query":     bool(true),
+				"key_names":        []any{string("apikey")},
+				"principals": map[string]any{
+					"directory":     string("default"),
+					"enabled":       bool(false),
+					"error_on_miss": bool(true),
+				},
+				"principals_cache": nil,
+				"realm":            nil,
+				"run_on_preflight": bool(true),
+			},
+			runWhenVersion: ">=3.17.0",
 		},
 	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			runWhen(t, "enterprise", tc.runWhenVersion)
+			setup(t)
+			client, err := getTestClient()
+			require.NoError(t, err)
 
-	testKongState(t, client, false, expectedStatePostSync, nil)
+			ctx := context.Background()
+			kongFile := "testdata/sync/003-create-a-plugin/kong-conditional.yaml"
 
-	// apply command to change condition
-	updatedFile := "testdata/apply/007-plugin-conditional/updated.yaml"
-	require.NoError(t, sync(updatedFile))
+			mustResetKongState(ctx, t, client, deckDump.Config{})
+			require.NoError(t, sync(kongFile))
 
-	expectedStatePostApply := utils.KongRawState{
-		Plugins: []*kong.Plugin{
-			{
-				ID:   kong.String("efead952-0a1d-43ec-9794-0ac6abdc7f55"),
-				Name: kong.String("key-auth"),
-				Config: kong.Configuration{
-					"anonymous":        nil,
-					"hide_credentials": bool(true),
-					"identity_realms":  []any{map[string]any{"id": nil, "region": nil, "scope": string("cp")}},
-					"key_in_body":      bool(false),
-					"key_in_header":    bool(true),
-					"key_in_query":     bool(true),
-					"key_names":        []any{string("apikey")},
-					"realm":            nil,
-					"run_on_preflight": bool(true),
+			expectedStatePostSync := utils.KongRawState{
+				Plugins: []*kong.Plugin{
+					{
+						ID:        kong.String("efead952-0a1d-43ec-9794-0ac6abdc7f55"),
+						Name:      kong.String("key-auth"),
+						Config:    tc.expectedConfig,
+						Enabled:   kong.Bool(true),
+						Protocols: protocolsAll,
+						Condition: kong.String("route.name != \"health\""),
+					},
 				},
-				Enabled:   kong.Bool(true),
-				Protocols: []*string{kong.String("grpc"), kong.String("grpcs"), kong.String("http"), kong.String("https"), kong.String("ws"), kong.String("wss")},
-				Condition: kong.String("service.name != \"healthcheck-service\""),
-			},
-		},
-	}
+			}
 
-	testKongState(t, client, false, expectedStatePostApply, nil)
+			testKongState(t, client, false, expectedStatePostSync, nil)
+
+			// apply command to change condition
+			updatedFile := "testdata/apply/007-plugin-conditional/updated.yaml"
+			require.NoError(t, sync(updatedFile))
+
+			expectedStatePostApply := utils.KongRawState{
+				Plugins: []*kong.Plugin{
+					{
+						ID:        kong.String("efead952-0a1d-43ec-9794-0ac6abdc7f55"),
+						Name:      kong.String("key-auth"),
+						Config:    tc.expectedConfig,
+						Enabled:   kong.Bool(true),
+						Protocols: protocolsAll,
+						Condition: kong.String("service.name != \"healthcheck-service\""),
+					},
+				},
+			}
+
+			testKongState(t, client, false, expectedStatePostApply, nil)
+		})
+	}
 }
 
 // test scope:
@@ -654,6 +684,7 @@ func Test_Apply_AIModels(t *testing.T) {
 
 func Test_Apply_Plugin_Expressions(t *testing.T) {
 	runWhen(t, "enterprise", ">=3.16.0")
+	setup(t)
 	client, err := getTestClient()
 	require.NoError(t, err)
 
@@ -734,4 +765,40 @@ func Test_Apply_Plugin_Expressions(t *testing.T) {
 			assert.Equal(t, tc.updatedExpressions, plugin.Expressions)
 		})
 	}
+}
+
+func Test_Apply_HTTPVersion_And_NewPlugins_317x(t *testing.T) {
+	runWhen(t, "enterprise", ">=3.17.0")
+	setup(t)
+
+	initial := "testdata/sync/052-3.17-features/initial.yaml"
+	updated := "testdata/sync/052-3.17-features/updated.yaml"
+
+	// create
+	require.NoError(t, apply(initial))
+	out, err := dump("-o", "-", "--with-id")
+	require.NoError(t, err)
+	expected, err := readFile("testdata/dump/011-3.17-features/expected.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, expected, out)
+
+	// idempotent
+	require.NoError(t, apply(initial))
+	out, err = diff(initial)
+	require.NoError(t, err)
+	assert.Equal(t, expectedOutputNoChange, out)
+
+	// update: http_version removed
+	require.NoError(t, apply(updated))
+	out, err = dump("-o", "-", "--with-id")
+	require.NoError(t, err)
+	expected, err = readFile("testdata/dump/011-3.17-features/expected-updated.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, expected, out)
+
+	// idempotent
+	require.NoError(t, apply(updated))
+	out, err = diff(updated)
+	require.NoError(t, err)
+	assert.Equal(t, expectedOutputNoChange, out)
 }
