@@ -6,7 +6,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/blang/semver/v4"
 	deckDump "github.com/kong/go-database-reconciler/pkg/dump"
 	"github.com/kong/go-database-reconciler/pkg/utils"
 	"github.com/kong/go-kong/kong"
@@ -244,12 +243,6 @@ func Test_Apply_Service_Route(t *testing.T) {
 	require.NoError(t, err)
 	ctx := t.Context()
 
-	// Kong >= 3.17 defaults route protocols to https only.
-	defaultProtocols := []*string{kong.String("http"), kong.String("https")}
-	if getKongVersion(ctx, t, client).GTE(semver.MustParse("3.17.0")) {
-		defaultProtocols = []*string{kong.String("https")}
-	}
-
 	tests := []struct {
 		name             string
 		initialStateFile string
@@ -283,7 +276,7 @@ func Test_Apply_Service_Route(t *testing.T) {
 						Paths:                   []*string{kong.String("/r1")},
 						PathHandling:            kong.String("v0"),
 						PreserveHost:            kong.Bool(false),
-						Protocols:               defaultProtocols,
+						Protocols:               []*string{kong.String("http"), kong.String("https")},
 						RegexPriority:           kong.Int(0),
 						StripPath:               kong.Bool(true),
 						HTTPSRedirectStatusCode: kong.Int(426),
@@ -299,7 +292,7 @@ func Test_Apply_Service_Route(t *testing.T) {
 						Paths:                   []*string{kong.String("/r2")},
 						PathHandling:            kong.String("v0"),
 						PreserveHost:            kong.Bool(false),
-						Protocols:               defaultProtocols,
+						Protocols:               []*string{kong.String("http"), kong.String("https")},
 						RegexPriority:           kong.Int(0),
 						StripPath:               kong.Bool(true),
 						HTTPSRedirectStatusCode: kong.Int(301),
@@ -454,72 +447,99 @@ func Test_Apply_Consumer_Group_Plugin(t *testing.T) {
 }
 
 func Test_Apply_Plugin_Conditional(t *testing.T) {
-	runWhen(t, "enterprise", ">=3.14.0")
-	client, err := getTestClient()
-	require.NoError(t, err)
+	protocolsAll := kong.StringSlice("grpc", "grpcs", "http", "https", "ws", "wss")
 
-	ctx := context.Background()
+	tests := []struct {
+		name           string
+		expectedConfig kong.Configuration
+		runWhenVersion string
+	}{
+		{
+			name: "apply plugin with condition",
+			expectedConfig: kong.Configuration{
+				"anonymous":        nil,
+				"hide_credentials": bool(true),
+				"identity_realms":  []any{map[string]any{"id": nil, "region": nil, "scope": string("cp")}},
+				"key_in_body":      bool(false),
+				"key_in_header":    bool(true),
+				"key_in_query":     bool(true),
+				"key_names":        []any{string("apikey")},
+				"realm":            nil,
+				"run_on_preflight": bool(true),
+			},
+			runWhenVersion: ">=3.14.0 <3.15.0",
+		},
+		{
+			// Kong 3.17 adds principals and principals_cache to the key-auth config.
+			name: "apply plugin with condition",
+			expectedConfig: kong.Configuration{
+				"anonymous":        nil,
+				"hide_credentials": bool(true),
+				"identity_realms":  []any{map[string]any{"id": nil, "region": nil, "scope": string("cp")}},
+				"key_in_body":      bool(false),
+				"key_in_header":    bool(true),
+				"key_in_query":     bool(true),
+				"key_names":        []any{string("apikey")},
+				"principals": map[string]any{
+					"directory":     string("default"),
+					"enabled":       bool(false),
+					"error_on_miss": bool(true),
+				},
+				"principals_cache": nil,
+				"realm":            nil,
+				"run_on_preflight": bool(true),
+			},
+			runWhenVersion: ">=3.17.0",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			runWhen(t, "enterprise", tc.runWhenVersion)
+			setup(t)
+			client, err := getTestClient()
+			require.NoError(t, err)
 
-	// keyAuthConfig is the expected key-auth config; Kong >= 3.17 adds `principals`.
-	keyAuthConfig := func() kong.Configuration {
-		cfg := kong.Configuration{
-			"anonymous":        nil,
-			"hide_credentials": bool(true),
-			"identity_realms":  []any{map[string]any{"id": nil, "region": nil, "scope": string("cp")}},
-			"key_in_body":      bool(false),
-			"key_in_header":    bool(true),
-			"key_in_query":     bool(true),
-			"key_names":        []any{string("apikey")},
-			"realm":            nil,
-			"run_on_preflight": bool(true),
-		}
-		if getKongVersion(ctx, t, client).GTE(semver.MustParse("3.17.0")) {
-			cfg["principals"] = map[string]any{
-				"directory":     string("default"),
-				"enabled":       bool(false),
-				"error_on_miss": bool(true),
+			ctx := context.Background()
+			kongFile := "testdata/sync/003-create-a-plugin/kong-conditional.yaml"
+
+			mustResetKongState(ctx, t, client, deckDump.Config{})
+			require.NoError(t, sync(kongFile))
+
+			expectedStatePostSync := utils.KongRawState{
+				Plugins: []*kong.Plugin{
+					{
+						ID:        kong.String("efead952-0a1d-43ec-9794-0ac6abdc7f55"),
+						Name:      kong.String("key-auth"),
+						Config:    tc.expectedConfig,
+						Enabled:   kong.Bool(true),
+						Protocols: protocolsAll,
+						Condition: kong.String("route.name != \"health\""),
+					},
+				},
 			}
-		}
-		return cfg
+
+			testKongState(t, client, false, expectedStatePostSync, nil)
+
+			// apply command to change condition
+			updatedFile := "testdata/apply/007-plugin-conditional/updated.yaml"
+			require.NoError(t, sync(updatedFile))
+
+			expectedStatePostApply := utils.KongRawState{
+				Plugins: []*kong.Plugin{
+					{
+						ID:        kong.String("efead952-0a1d-43ec-9794-0ac6abdc7f55"),
+						Name:      kong.String("key-auth"),
+						Config:    tc.expectedConfig,
+						Enabled:   kong.Bool(true),
+						Protocols: protocolsAll,
+						Condition: kong.String("service.name != \"healthcheck-service\""),
+					},
+				},
+			}
+
+			testKongState(t, client, false, expectedStatePostApply, nil)
+		})
 	}
-	kongFile := "testdata/sync/003-create-a-plugin/kong-conditional.yaml"
-
-	mustResetKongState(ctx, t, client, deckDump.Config{})
-	require.NoError(t, sync(kongFile))
-
-	expectedStatePostSync := utils.KongRawState{
-		Plugins: []*kong.Plugin{
-			{
-				ID:        kong.String("efead952-0a1d-43ec-9794-0ac6abdc7f55"),
-				Name:      kong.String("key-auth"),
-				Config:    keyAuthConfig(),
-				Enabled:   kong.Bool(true),
-				Protocols: []*string{kong.String("grpc"), kong.String("grpcs"), kong.String("http"), kong.String("https"), kong.String("ws"), kong.String("wss")},
-				Condition: kong.String("route.name != \"health\""),
-			},
-		},
-	}
-
-	testKongState(t, client, false, expectedStatePostSync, nil)
-
-	// apply command to change condition
-	updatedFile := "testdata/apply/007-plugin-conditional/updated.yaml"
-	require.NoError(t, sync(updatedFile))
-
-	expectedStatePostApply := utils.KongRawState{
-		Plugins: []*kong.Plugin{
-			{
-				ID:        kong.String("efead952-0a1d-43ec-9794-0ac6abdc7f55"),
-				Name:      kong.String("key-auth"),
-				Config:    keyAuthConfig(),
-				Enabled:   kong.Bool(true),
-				Protocols: []*string{kong.String("grpc"), kong.String("grpcs"), kong.String("http"), kong.String("https"), kong.String("ws"), kong.String("wss")},
-				Condition: kong.String("service.name != \"healthcheck-service\""),
-			},
-		},
-	}
-
-	testKongState(t, client, false, expectedStatePostApply, nil)
 }
 
 // test scope:
@@ -747,60 +767,38 @@ func Test_Apply_Plugin_Expressions(t *testing.T) {
 	}
 }
 
-func Test_Apply_Features_317x(t *testing.T) {
+func Test_Apply_HTTPVersion_And_NewPlugins_317x(t *testing.T) {
 	runWhen(t, "enterprise", ">=3.17.0")
 	setup(t)
-	client, err := getTestClient()
-	require.NoError(t, err)
 
 	initial := "testdata/sync/052-3.17-features/initial.yaml"
 	updated := "testdata/sync/052-3.17-features/updated.yaml"
 
 	// create
 	require.NoError(t, apply(initial))
-	assertFeature317State(t, client, kong.String("2"), "team", "hmac-sha256", 0)
+	out, err := dump("-o", "-", "--with-id")
+	require.NoError(t, err)
+	expected, err := readFile("testdata/dump/011-3.17-features/expected.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, expected, out)
+
 	// idempotent
 	require.NoError(t, apply(initial))
-	out, err := diff(initial)
+	out, err = diff(initial)
 	require.NoError(t, err)
 	assert.Equal(t, expectedOutputNoChange, out)
 
 	// update: http_version removed
 	require.NoError(t, apply(updated))
-	assertFeature317State(t, client, nil, "tier", "hmac-sha512", 5)
+	out, err = dump("-o", "-", "--with-id")
+	require.NoError(t, err)
+	expected, err = readFile("testdata/dump/011-3.17-features/expected-updated.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, expected, out)
+
 	// idempotent
 	require.NoError(t, apply(updated))
 	out, err = diff(updated)
 	require.NoError(t, err)
 	assert.Equal(t, expectedOutputNoChange, out)
-}
-
-// assertFeature317State asserts the service http_version and the identifying
-// config values of the 3.17 plugins in Kong. A zero maxFailures skips that check.
-func assertFeature317State(t *testing.T, client *kong.Client, wantHTTPVersion *string, dimName, algorithm string, maxFailures float64) {
-	t.Helper()
-	ctx := t.Context()
-
-	svc, err := client.Services.Get(ctx, kong.String("svc-http-version"))
-	require.NoError(t, err)
-	assert.Equal(t, wantHTTPVersion, svc.HTTPVersion)
-
-	plugins, err := client.Plugins.ListAll(ctx)
-	require.NoError(t, err)
-	byName := pluginsByName(plugins)
-	require.Len(t, byName, 3)
-
-	dims, ok := byName["analytics-dimensions"].Config["dimensions"].([]any)
-	require.True(t, ok)
-	require.Len(t, dims, 1)
-	assert.Equal(t, dimName, dims[0].(map[string]any)["name"])
-
-	assert.Equal(t, algorithm, byName["hmac-signature-validator"].Config["algorithm"])
-
-	policy, ok := byName["kong-circuit-breaker"].Config["policy_circuit"].(map[string]any)
-	require.True(t, ok)
-	assert.Equal(t, true, policy["enabled"])
-	if maxFailures != 0 {
-		assert.Equal(t, maxFailures, policy["max_failures"])
-	}
 }

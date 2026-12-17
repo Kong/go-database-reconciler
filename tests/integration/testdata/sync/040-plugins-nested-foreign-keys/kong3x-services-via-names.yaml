@@ -10,6 +10,9 @@ routes:
 - name: example-route-1
   paths:
   - ~/r1
+  protocols:
+  - http
+  - https
   service:
     name: example-service
   plugins:

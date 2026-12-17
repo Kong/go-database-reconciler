@@ -38,6 +38,9 @@ services:
     https_redirect_status_code: 301
     paths:
     - /r1
+    protocols:
+    - http
+    - https
     plugins:
     - config:
         per_consumer: false

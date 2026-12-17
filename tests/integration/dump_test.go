@@ -7,14 +7,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-	"sigs.k8s.io/yaml"
-
 	deckDump "github.com/kong/go-database-reconciler/pkg/dump"
 	"github.com/kong/go-database-reconciler/pkg/file"
 	"github.com/kong/go-kong/kong"
 	"github.com/kong/go-kong/kong/custom"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"sigs.k8s.io/yaml"
 )
 
 func Test_Dump_SelectTags_30(t *testing.T) {
@@ -112,7 +111,14 @@ func Test_Dump_SelectTags_Post_38x(t *testing.T) {
 			name:           "dump with select-tags >=3.12.0",
 			stateFile:      "testdata/dump/001-entities-with-tags/kong.yaml",
 			expectedFile:   "testdata/dump/001-entities-with-tags/expected312.yaml",
-			runWhenVersion: ">=3.12.0",
+			runWhenVersion: ">=3.12.0 <3.17.0",
+		},
+		{
+			// Kong 3.17 adds config_risk_metrics to the prometheus plugin.
+			name:           "dump with select-tags >=3.17.0",
+			stateFile:      "testdata/dump/001-entities-with-tags/kong.yaml",
+			expectedFile:   "testdata/dump/001-entities-with-tags/expected317.yaml",
+			runWhenVersion: ">=3.17.0",
 		},
 	}
 	for _, tc := range tests {
@@ -212,7 +218,14 @@ func Test_Dump_SkipConsumers(t *testing.T) {
 			stateFile:     "testdata/dump/002-skip-consumers/kong34.yaml",
 			expectedFile:  "testdata/dump/002-skip-consumers/expected-no-skip-312.yaml",
 			skipConsumers: false,
-			runWhen:       func(t *testing.T) { runWhen(t, "enterprise", ">=3.12.0") },
+			runWhen:       func(t *testing.T) { runWhen(t, "enterprise", ">=3.12.0 <3.17.0") },
+		},
+		{
+			name:          "3.17.0 dump with no skip-consumers",
+			stateFile:     "testdata/dump/002-skip-consumers/kong34.yaml",
+			expectedFile:  "testdata/dump/002-skip-consumers/expected-no-skip-317.yaml",
+			skipConsumers: false,
+			runWhen:       func(t *testing.T) { runWhen(t, "enterprise", ">=3.17.0") },
 		},
 	}
 	for _, tc := range tests {
@@ -462,6 +475,7 @@ func Test_Dump_PluginWithPartials_Select_Tags(t *testing.T) {
 		stateFile       string
 		expectedFile    string
 		expectedWarning string
+		runWhenVersion  string
 	}{
 		{
 			name:         "dump with select-tags: global plugins with partials",
@@ -469,6 +483,15 @@ func Test_Dump_PluginWithPartials_Select_Tags(t *testing.T) {
 			expectedFile: "testdata/dump/006-plugin-partials/select-tagged-dump-global.yaml",
 			expectedWarning: "Warning: partial my-redis-config referenced in plugin rate-limiting not found in state.\n" +
 				"Ensure valid `default_lookup_tags` are set before syncing.\n",
+			runWhenVersion: ">=3.10.0 <3.17.0",
+		},
+		{
+			name:         "dump with select-tags: global plugins with partials",
+			stateFile:    "testdata/dump/006-plugin-partials/plugin-partials-different-tags-global.yaml",
+			expectedFile: "testdata/dump/006-plugin-partials/select-tagged-dump-global-317.yaml",
+			expectedWarning: "Warning: partial my-redis-config referenced in plugin rate-limiting not found in state.\n" +
+				"Ensure valid `default_lookup_tags` are set before syncing.\n",
+			runWhenVersion: ">=3.17.0",
 		},
 		{
 			name:         "dump with select-tags: nested plugins with partials",
@@ -476,11 +499,21 @@ func Test_Dump_PluginWithPartials_Select_Tags(t *testing.T) {
 			expectedFile: "testdata/dump/006-plugin-partials/select-tagged-dump-nested.yaml",
 			expectedWarning: "Warning: partial redis-svc referenced in plugin rate-limiting not found in state.\n" +
 				"Ensure valid `default_lookup_tags` are set before syncing.\n",
+			runWhenVersion: ">=3.10.0 <3.17.0",
+		},
+		{
+			name:         "dump with select-tags: nested plugins with partials",
+			stateFile:    "testdata/dump/006-plugin-partials/plugin-partials-different-tags-nested.yaml",
+			expectedFile: "testdata/dump/006-plugin-partials/select-tagged-dump-nested-317.yaml",
+			expectedWarning: "Warning: partial redis-svc referenced in plugin rate-limiting not found in state.\n" +
+				"Ensure valid `default_lookup_tags` are set before syncing.\n",
+			runWhenVersion: ">=3.17.0",
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			runWhen(t, "kong", tc.runWhenVersion)
 			require.NoError(t, sync(tc.stateFile))
 
 			flags := []string{"-o", "-", "--select-tag", "example"}
@@ -531,24 +564,45 @@ func Test_Dump_Services_TLS_Sans(t *testing.T) {
 }
 
 func Test_Dump_Plugin_Conditional(t *testing.T) {
-	runWhen(t, "enterprise", ">=3.14.0")
-	client, err := getTestClient()
-	require.NoError(t, err)
+	tests := []struct {
+		name           string
+		expectedFile   string
+		runWhenVersion string
+	}{
+		{
+			name:           "dump plugin with condition",
+			expectedFile:   "testdata/dump/008-plugin-conditional/expected.yaml",
+			runWhenVersion: ">=3.14.0 <3.15.0",
+		},
+		{
+			// Kong 3.17 adds principals and principals_cache to the key-auth config.
+			name:           "dump plugin with condition",
+			expectedFile:   "testdata/dump/008-plugin-conditional/expected-317.yaml",
+			runWhenVersion: ">=3.17.0",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			runWhen(t, "enterprise", tc.runWhenVersion)
+			setup(t)
+			client, err := getTestClient()
+			require.NoError(t, err)
 
-	ctx := context.Background()
-	kongFile := "testdata/sync/003-create-a-plugin/kong-conditional.yaml"
+			ctx := context.Background()
+			kongFile := "testdata/sync/003-create-a-plugin/kong-conditional.yaml"
 
-	mustResetKongState(ctx, t, client, deckDump.Config{})
-	require.NoError(t, sync(kongFile))
+			mustResetKongState(ctx, t, client, deckDump.Config{})
+			require.NoError(t, sync(kongFile))
 
-	// resync with no error
-	output, err := dump("-o", "-", "--with-id")
-	require.NoError(t, err)
+			// resync with no error
+			output, err := dump("-o", "-", "--with-id")
+			require.NoError(t, err)
 
-	expectedFile := "testdata/dump/008-plugin-conditional/expected.yaml"
-	expected, err := readFile(expectedFile)
-	require.NoError(t, err)
-	assert.Equal(t, expected, output)
+			expected, err := readFile(tc.expectedFile)
+			require.NoError(t, err)
+			assert.Equal(t, expected, output)
+		})
+	}
 }
 
 // test scope:
@@ -713,51 +767,22 @@ func Test_Dump_Plugin_Expressions(t *testing.T) {
 	assert.Equal(t, expectedOutputNoChange, out)
 }
 
-func Test_Dump_Features_317x(t *testing.T) {
+func Test_Dump_HTTPVersion_And_NewPlugins_317x(t *testing.T) {
 	runWhen(t, "enterprise", ">=3.17.0")
 	setup(t)
 
-	kongFile := "testdata/sync/052-3.17-features/initial.yaml"
-	require.NoError(t, sync(kongFile))
+	stateFile := "testdata/sync/052-3.17-features/initial.yaml"
+	require.NoError(t, sync(stateFile))
 
-	dumpFile := filepath.Join(t.TempDir(), "dump.yaml")
-	_, err := dump("-o", dumpFile, "--with-id", "--yes")
-	require.NoError(t, err)
-	output, err := readFile(dumpFile)
+	output, err := dump("-o", "-", "--with-id")
 	require.NoError(t, err)
 
-	var dumped struct {
-		Services []file.FService `json:"services"`
-		Plugins  []file.FPlugin  `json:"plugins"`
-	}
-	require.NoError(t, yaml.Unmarshal([]byte(output), &dumped))
+	expected, err := readFile("testdata/dump/011-3.17-features/expected.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, expected, output)
 
-	require.Len(t, dumped.Services, 1)
-	require.NotNil(t, dumped.Services[0].HTTPVersion)
-	assert.Equal(t, "2", *dumped.Services[0].HTTPVersion)
-
-	byName := make(map[string]file.FPlugin, len(dumped.Plugins))
-	for _, p := range dumped.Plugins {
-		byName[*p.Name] = p
-	}
-	require.Len(t, byName, 3)
-
-	dims, ok := byName["analytics-dimensions"].Config["dimensions"].([]any)
-	require.True(t, ok)
-	require.Len(t, dims, 1)
-	assert.Equal(t, "team", dims[0].(map[string]any)["name"])
-	assert.Equal(t, `"platform"`, dims[0].(map[string]any)["value"])
-
-	hmac := byName["hmac-signature-validator"].Config
-	assert.Equal(t, "hmac-sha256", hmac["algorithm"])
-	assert.Equal(t, "X-Signature", hmac["signature_header"])
-
-	policy, ok := byName["kong-circuit-breaker"].Config["policy_circuit"].(map[string]any)
-	require.True(t, ok)
-	assert.Equal(t, true, policy["enabled"])
-
-	// the dumped file round-trips: diffing it shows no changes
-	out, err := diff(dumpFile)
+	// the dumped state round-trips: diffing the original file shows no changes
+	out, err := diff(stateFile)
 	require.NoError(t, err)
 	assert.Equal(t, expectedOutputNoChange, out)
 }
