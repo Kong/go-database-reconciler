@@ -5,6 +5,9 @@ routes:
     https_redirect_status_code: 426
     service: 
       name: svc1
+    protocols:
+    - http
+    - https
     paths:
     - /r1
   - name: r2
@@ -12,5 +15,8 @@ routes:
     https_redirect_status_code: 301
     service: 
       name: svc1
+    protocols:
+    - http
+    - https
     paths:
     - /r2

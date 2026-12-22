@@ -16,6 +16,9 @@ services:
     https_redirect_status_code: 301
     paths:
     - /r1
+    protocols:
+    - http
+    - https
 certificates:
 - id: 13c562a1-191c-4464-9b18-e5222b46035b
   cert: "{vault://my-env-vault/cert}"

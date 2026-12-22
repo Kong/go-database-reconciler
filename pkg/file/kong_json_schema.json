@@ -1320,6 +1320,9 @@
         "host": {
           "type": "string"
         },
+        "http_version": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -2265,6 +2268,9 @@
           "type": "boolean"
         },
         "host": {
+          "type": "string"
+        },
+        "http_version": {
           "type": "string"
         },
         "id": {

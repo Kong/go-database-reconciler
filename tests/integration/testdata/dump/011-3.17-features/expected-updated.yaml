@@ -1,0 +1,72 @@
+_format_version: "3.0"
+plugins:
+- config:
+    dimensions:
+    - name: tier
+      value: '"gold"'
+  enabled: true
+  id: 4c2b8e10-7d3a-4f6b-9e21-5a8d0c3b1f01
+  name: analytics-dimensions
+  protocols:
+  - grpc
+  - grpcs
+  - http
+  - https
+- config:
+    algorithm: hmac-sha512
+    hide_signature_header: true
+    max_body_size: 1048576
+    shared_secret: s3cret
+    signature_format: hex
+    signature_header: X-Signature
+  enabled: true
+  id: 4c2b8e10-7d3a-4f6b-9e21-5a8d0c3b1f02
+  name: hmac-signature-validator
+  protocols:
+  - grpc
+  - grpcs
+  - http
+  - https
+- config:
+    half_open_calls: 5
+    half_open_failure_threshold_percent: 50
+    half_open_timeout_seconds: 120
+    identifier: service
+    latency_circuit: null
+    policy_circuit:
+      enabled: true
+      failure_percentage: 10
+      failure_types:
+      - backend_connection_failure
+      - backend_timeout
+      - http_5xx
+      - gateway_processing_failure
+      - policy_execution_error
+      max_failures: 5
+      min_samples: null
+      open_when: max_failures
+      recovery_period_ms: 30000
+      sampling_window_seconds: 60
+      window_type: sliding
+    response_body: null
+    response_code: 503
+    response_content_type: application/json
+    response_mode: kong_default
+  enabled: true
+  id: 4c2b8e10-7d3a-4f6b-9e21-5a8d0c3b1f03
+  name: kong-circuit-breaker
+  protocols:
+  - http
+  - https
+services:
+- connect_timeout: 60000
+  enabled: true
+  host: mockbin.org
+  id: 9a1f7c52-3b0e-4d57-8f0a-2b6f3c1d7e01
+  name: svc-http-version
+  path: /updated
+  port: 80
+  protocol: http
+  read_timeout: 60000
+  retries: 5
+  write_timeout: 60000

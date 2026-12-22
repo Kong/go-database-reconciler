@@ -22,7 +22,7 @@ require (
 	github.com/hexops/gotextdiff v1.0.3
 	github.com/iancoleman/orderedmap v0.3.0
 	github.com/kong/deck v1.70.1
-	github.com/kong/go-kong v0.80.2
+	github.com/kong/go-kong v0.81.0
 	github.com/samber/lo v1.53.0
 	github.com/shirou/gopsutil/v3 v3.24.5
 	github.com/ssgelm/cookiejarparser v1.1.0

@@ -14,6 +14,9 @@ services:
     https_redirect_status_code: 301
     paths:
     - /r1
+    protocols:
+    - http
+    - https
 
 consumer_groups:
 - id: 5bcbd3a7-030b-4310-bd1d-2721ff85d236
