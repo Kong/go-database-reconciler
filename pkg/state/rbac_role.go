@@ -153,7 +153,7 @@ func (k *RBACRolesCollection) Delete(nameOrID string) error {
 	return nil
 }
 
-// GetAll gets a rbacRole by name or ID.
+// GetAll gets all rbacRoles.
 func (k *RBACRolesCollection) GetAll() ([]*RBACRole, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()

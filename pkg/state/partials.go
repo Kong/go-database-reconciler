@@ -130,7 +130,7 @@ func (k *PartialsCollection) Get(nameOrID string) (*Partial, error) {
 	return partial, nil
 }
 
-// Update udpates an existing partial.
+// Update updates an existing partial.
 func (k *PartialsCollection) Update(partial Partial) error {
 	if utils.Empty(partial.ID) {
 		return errIDRequired

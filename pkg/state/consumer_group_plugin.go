@@ -146,7 +146,7 @@ func (k *ConsumerGroupPluginsCollection) Get(
 	return getConsumerGroupPlugin(txn, consumerGroupID, nameOrID)
 }
 
-// Update udpates an existing consumerGroupPlugin.
+// Update updates an existing consumerGroupPlugin.
 func (k *ConsumerGroupPluginsCollection) Update(plugin ConsumerGroupPlugin) error {
 	if utils.Empty(plugin.ID) {
 		return errIDRequired

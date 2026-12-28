@@ -99,7 +99,7 @@ func (k *VaultsCollection) Get(prefixOrID string) (*Vault, error) {
 	return vault, nil
 }
 
-// Update udpates an existing vault.
+// Update updates an existing vault.
 func (k *VaultsCollection) Update(vault Vault) error {
 	if utils.Empty(vault.ID) {
 		return errIDRequired

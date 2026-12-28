@@ -53,7 +53,7 @@ var filterChainTableSchema = &memdb.TableSchema{
 	},
 }
 
-// FilterChainsCollection stores and indexes Kong Services.
+// FilterChainsCollection stores and indexes Kong FilterChains.
 type FilterChainsCollection collection
 
 // Add adds a filter chain to FilterChainsCollection
@@ -281,7 +281,7 @@ func (k *FilterChainsCollection) Delete(id string) error {
 	return nil
 }
 
-// GetAll gets a filter chain by name or ID.
+// GetAll gets all filter chains.
 func (k *FilterChainsCollection) GetAll() ([]*FilterChain, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()

@@ -100,8 +100,8 @@ func GetForKonnect(ctx context.Context, fileContent *Content,
 	return kongState, konnectState, nil
 }
 
-// Get process the fileContent and renders a RawState.
-// IDs of entities are matches based on currentState.
+// Get processes the fileContent and renders a RawState.
+// IDs of entities are matched based on currentState.
 func Get(ctx context.Context, fileContent *Content, opt RenderConfig, dumpConfig dump.Config, wsClient *kong.Client) (
 	*utils.KongRawState, error,
 ) {

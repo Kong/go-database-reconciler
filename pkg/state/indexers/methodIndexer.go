@@ -10,7 +10,7 @@ import (
 // as a result of calling a method on the object.
 // It is assumed that the method has no arguments.
 type MethodIndexer struct {
-	// Method name to call to get the string to bulid the index on.
+	// Method name to call to get the string to build the index on.
 	Method string
 }
 

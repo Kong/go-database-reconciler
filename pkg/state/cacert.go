@@ -94,7 +94,7 @@ func (k *CACertificatesCollection) Get(certOrID string) (*CACertificate, error) 
 	return getCACert(txn, certOrID)
 }
 
-// Update udpates an existing caCert.
+// Update updates an existing caCert.
 // It returns an error if the caCert is not already present.
 func (k *CACertificatesCollection) Update(caCert CACertificate) error {
 	// TODO abstract this check in the go-memdb library itself
@@ -150,7 +150,7 @@ func (k *CACertificatesCollection) Delete(certOrID string) error {
 	return nil
 }
 
-// GetAll gets a caCertificate by name or ID.
+// GetAll gets all caCertificates.
 func (k *CACertificatesCollection) GetAll() ([]*CACertificate, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()

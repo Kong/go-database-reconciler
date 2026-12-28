@@ -29,7 +29,7 @@ var servicePackageTableSchema = &memdb.TableSchema{
 	},
 }
 
-// ServicePackagesCollection stores and indexes Kong Services.
+// ServicePackagesCollection stores and indexes Kong ServicePackages.
 type ServicePackagesCollection collection
 
 // Add adds a servicePackage to the collection.
@@ -92,7 +92,7 @@ func (k *ServicePackagesCollection) Get(nameOrID string) (*ServicePackage, error
 	return getServicePackage(txn, nameOrID)
 }
 
-// Update udpates an existing service.
+// Update updates an existing servicePackage.
 // It returns an error if the servicePackage is not already present.
 func (k *ServicePackagesCollection) Update(servicePackage ServicePackage) error {
 	// TODO abstract this check in the go-memdb library itself

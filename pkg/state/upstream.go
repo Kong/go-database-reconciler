@@ -100,7 +100,7 @@ func (k *UpstreamsCollection) Get(nameOrID string) (*Upstream, error) {
 	return upstream, nil
 }
 
-// Update udpates an existing upstream.
+// Update updates an existing upstream.
 func (k *UpstreamsCollection) Update(upstream Upstream) error {
 	// TODO abstract this in the go-memdb library itself
 	if utils.Empty(upstream.ID) {

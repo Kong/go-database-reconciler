@@ -132,7 +132,7 @@ func (k *CertificatesCollection) GetByCertKey(cert,
 	return getCertificateByCertKey(txn, cert, key)
 }
 
-// Update udpates an existing certificate.
+// Update updates an existing certificate.
 // It returns an error if the certificate is not already present.
 func (k *CertificatesCollection) Update(certificate Certificate) error {
 	if utils.Empty(certificate.ID) {
@@ -212,7 +212,7 @@ func (k *CertificatesCollection) DeleteByCertKey(cert, key string) error {
 	return nil
 }
 
-// GetAll gets a certificate by name or ID.
+// GetAll gets all certificates.
 func (k *CertificatesCollection) GetAll() ([]*Certificate, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()
