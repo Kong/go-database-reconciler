@@ -163,7 +163,7 @@ func (k *RBACEndpointPermissionsCollection) Delete(endpointIdentifier string) er
 	return nil
 }
 
-// GetAll gets a rbacEndpointPermission by name or ID.
+// GetAll gets all rbacEndpointPermissions.
 func (k *RBACEndpointPermissionsCollection) GetAll() ([]*RBACEndpointPermission, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()

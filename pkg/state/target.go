@@ -48,7 +48,7 @@ func validateUpstream(target *Target) error {
 	return nil
 }
 
-// TargetsCollection stores and indexes Kong Upstreams.
+// TargetsCollection stores and indexes Kong Targets.
 type TargetsCollection collection
 
 // Add adds a target to TargetsCollection.
@@ -204,7 +204,7 @@ func (k *TargetsCollection) Delete(upstreamID, targetOrID string) error {
 	return nil
 }
 
-// GetAll gets a target by Target or ID.
+// GetAll gets all targets.
 func (k *TargetsCollection) GetAll() ([]*Target, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()

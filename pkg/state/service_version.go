@@ -178,7 +178,7 @@ func (k *ServiceVersionsCollection) Delete(packageID, nameOrID string) error {
 	return nil
 }
 
-// GetAll gets all serviceVersios.
+// GetAll gets all serviceVersions.
 func (k *ServiceVersionsCollection) GetAll() ([]*ServiceVersion, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()

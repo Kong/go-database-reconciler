@@ -182,7 +182,7 @@ func (k *SNIsCollection) Delete(nameOrID string) error {
 	return nil
 }
 
-// GetAll gets a sni by name or ID.
+// GetAll gets all snis.
 func (k *SNIsCollection) GetAll() ([]*SNI, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()

@@ -168,7 +168,7 @@ func (k *ConsumersCollection) GetByCustomID(customID string) (*Consumer, error) 
 	return getConsumer(txn, []string{"CustomID"}, customID)
 }
 
-// Update udpates an existing consumer.
+// Update updates an existing consumer.
 // It returns an error if the consumer is not already present.
 func (k *ConsumersCollection) Update(consumer Consumer) error {
 	// TODO abstract this in the go-memdb library itself
@@ -224,7 +224,7 @@ func (k *ConsumersCollection) Delete(userNameOrID string) error {
 	return nil
 }
 
-// GetAll gets a consumer by name or ID.
+// GetAll gets all consumers.
 func (k *ConsumersCollection) GetAll() ([]*Consumer, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()

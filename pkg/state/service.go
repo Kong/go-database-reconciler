@@ -122,7 +122,7 @@ func (k *ServicesCollection) Get(nameOrID string) (*Service, error) {
 	return getService(txn, nameOrID)
 }
 
-// Update udpates an existing service.
+// Update updates an existing service.
 // It returns an error if the service is not already present.
 func (k *ServicesCollection) Update(service Service) error {
 	// TODO abstract this check in the go-memdb library itself

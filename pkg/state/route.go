@@ -200,7 +200,7 @@ func (k *RoutesCollection) Delete(nameOrID string) error {
 	return nil
 }
 
-// GetAll gets a route by name or ID.
+// GetAll gets all routes.
 func (k *RoutesCollection) GetAll() ([]*Route, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()

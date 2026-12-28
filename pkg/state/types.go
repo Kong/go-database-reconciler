@@ -955,7 +955,7 @@ type ConsumerGroupConsumer struct {
 	Meta
 }
 
-// Identifier returns the endpoint key Ursername or ID.
+// Identifier returns the endpoint key Username or ID.
 func (c1 *ConsumerGroupConsumer) Identifier() string {
 	if c1.Consumer.Username != nil {
 		return *c1.Consumer.Username

@@ -20,7 +20,7 @@ var (
 	errDocumentPathRequired  = fmt.Errorf("Document must have a Path")
 )
 
-// DocumentsCollection stores and indexes key-auth credentials.
+// DocumentsCollection stores and indexes Documents.
 type DocumentsCollection collection
 
 var documentTableSchema = &memdb.TableSchema{

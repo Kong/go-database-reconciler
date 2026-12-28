@@ -376,7 +376,7 @@ func GetKonnectClient(httpClient *http.Client, config KonnectConfig) (*konnect.C
 	return client, nil
 }
 
-// CleanAddress removes trailling / from a URL.
+// CleanAddress removes trailing / from a URL.
 func CleanAddress(address string) string {
 	re := regexp.MustCompile("[/]+$")
 	return re.ReplaceAllString(address, "")

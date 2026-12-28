@@ -132,7 +132,7 @@ var pluginTableSchema = &memdb.TableSchema{
 	},
 }
 
-// PluginsCollection stores and indexes Kong Services.
+// PluginsCollection stores and indexes Kong Plugins.
 type PluginsCollection collection
 
 // Add adds a plugin to PluginsCollection
@@ -387,7 +387,7 @@ func (k *PluginsCollection) Delete(id string) error {
 	return nil
 }
 
-// GetAll gets a plugin by name or ID.
+// GetAll gets all plugins.
 func (k *PluginsCollection) GetAll() ([]*Plugin, error) {
 	txn := k.db.Txn(false)
 	defer txn.Abort()

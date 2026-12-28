@@ -216,7 +216,7 @@ func (k *ConsumerGroupConsumersCollection) Get(
 	return getConsumerGroupConsumer(txn, consumerGroupID, nameOrID)
 }
 
-// Update udpates an existing consumerGroupConsumer.
+// Update updates an existing consumerGroupConsumer.
 func (k *ConsumerGroupConsumersCollection) Update(consumer ConsumerGroupConsumer) error {
 	if utils.Empty(consumer.Consumer.ID) {
 		return errIDRequired
